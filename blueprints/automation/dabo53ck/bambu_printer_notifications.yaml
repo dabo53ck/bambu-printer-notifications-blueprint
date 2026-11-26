@@ -26,7 +26,7 @@ blueprint:
     • **Persistent notification** on faults
     • **Custom actions** on success and on fault
     • **One snapshot file per print** — a new image URL every time, and several printers or automations never overwrite each other
-    • **Optional cleanup** — after a successful print, keep only the newest snapshots (needs a shell command, see README)
+    • **Optional cleanup** — after a successful print, keep only the newest snapshots (needs a shell command, see [README](https://github.com/dabo53ck/bambu-printer-notifications-blueprint#3-optional-delete-older-snapshots))
 
     </details>
 
@@ -140,7 +140,9 @@ blueprint:
           description: >-
             After a successful print, keep this many of the automation's newest
             snapshots and delete the older ones. 0 keeps all. Needs the shell
-            command `bambu_snapshot_cleanup` from the README.
+            command `bambu_snapshot_cleanup`, see
+            [Delete older snapshots](https://github.com/dabo53ck/bambu-printer-notifications-blueprint#3-optional-delete-older-snapshots)
+            in the README.
           default: 0
           selector:
             number:
