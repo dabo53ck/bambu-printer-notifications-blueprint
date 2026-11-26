@@ -427,6 +427,54 @@ class TestDelivery:
         assert printer.calls.on_fault == []
 
 
+class TestSnapshotCleanup:
+    async def test_snapshots_are_kept_by_default(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint()
+        await printer.state(STAGE, "idle")
+        await printer.finish_print()
+        await printer.advance(2)
+
+        assert len(printer.calls.notify) == 1
+        assert printer.calls.cleanup == []
+
+    async def test_a_successful_print_deletes_all_but_the_newest_snapshots(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint(snapshots_to_keep=10)
+        await printer.state(STAGE, "idle")
+        await printer.finish_print()
+        await printer.advance(2)
+
+        [call] = printer.calls.cleanup
+        assert call.data == {"prefix": AUTOMATION_KEY, "keep": 10}
+
+    async def test_a_fault_deletes_nothing(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint(snapshots_to_keep=10)
+        await printer.state(STATUS, "failed")
+        await printer.advance(2)
+
+        assert len(printer.calls.notify) == 1
+        assert printer.calls.cleanup == []
+
+    async def test_a_missing_shell_command_does_not_block_the_other_outputs(
+        self, hass: HomeAssistant, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint(
+            snapshots_to_keep=10, success_actions=[{"action": "test.on_success"}]
+        )
+        hass.services.async_remove("shell_command", "bambu_snapshot_cleanup")
+        await printer.state(STAGE, "idle")
+        await printer.finish_print()
+        await printer.advance(2)
+
+        assert len(printer.calls.notify) == 1
+        assert len(printer.calls.on_success) == 1
+
+
 class TestTimeInTheMessage:
     @pytest.mark.parametrize(
         ("time_format", "expected"),

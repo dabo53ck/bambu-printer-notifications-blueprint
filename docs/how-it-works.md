@@ -52,7 +52,9 @@ those must not look like the end.
 4. **Read the final values** for progress, status and weight. The stage trigger
    fires before they are final; without this the message would say 97 %.
 5. **Deliver**: the notification to each selected device, the persistent
-   notification (faults) and the custom actions run independently of each other.
+   notification (faults), the custom actions and, after a successful print with
+   *Snapshots to keep* above 0, the deletion of older snapshots run
+   independently of each other.
 
 ## One run at a time
 

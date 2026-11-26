@@ -71,6 +71,7 @@ class Calls:
         self.persistent: list[ServiceCall] = []
         self.on_success: list[ServiceCall] = []
         self.on_fault: list[ServiceCall] = []
+        self.cleanup: list[ServiceCall] = []
 
     @property
     def notify(self) -> list[ServiceCall]:
@@ -169,6 +170,10 @@ def calls(hass: HomeAssistant) -> Calls:
     recorded.persistent = async_mock_service(hass, "persistent_notification", "create")
     recorded.on_success = async_mock_service(hass, "test", "on_success")
     recorded.on_fault = async_mock_service(hass, "test", "on_fault")
+    # The shell command the README tells users to add to configuration.yaml.
+    recorded.cleanup = async_mock_service(
+        hass, "shell_command", "bambu_snapshot_cleanup"
+    )
     return recorded
 
 

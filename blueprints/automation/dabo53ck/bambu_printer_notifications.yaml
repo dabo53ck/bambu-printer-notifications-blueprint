@@ -8,7 +8,7 @@ blueprint:
   description: |-
     # Bambu Printer Notifications
 
-    ![Version](https://img.shields.io/badge/version-v0.1.0-blue) &nbsp;&nbsp;&nbsp; [![GitHub](https://img.shields.io/badge/GitHub-Repository-black)](https://github.com/dabo53ck/bambu-printer-notifications-blueprint) &nbsp;&nbsp;&nbsp; [![Issues](https://img.shields.io/badge/Issues-red)](https://github.com/dabo53ck/bambu-printer-notifications-blueprint/issues)
+    ![Version](https://img.shields.io/badge/version-v0.1.1-blue) &nbsp;&nbsp;&nbsp; [![GitHub](https://img.shields.io/badge/GitHub-Repository-black)](https://github.com/dabo53ck/bambu-printer-notifications-blueprint) &nbsp;&nbsp;&nbsp; [![Issues](https://img.shields.io/badge/Issues-red)](https://github.com/dabo53ck/bambu-printer-notifications-blueprint/issues)
 
     Sends a notification with a camera snapshot when a Bambu Lab printer finishes a print or faults.
 
@@ -26,6 +26,7 @@ blueprint:
     • **Persistent notification** on faults
     • **Custom actions** on success and on fault
     • **One snapshot file per print** — a new image URL every time, and several printers or automations never overwrite each other
+    • **Optional cleanup** — after a successful print, keep only the newest snapshots (needs a shell command, see README)
 
     </details>
 
@@ -134,6 +135,18 @@ blueprint:
               max: 30
               unit_of_measurement: seconds
               mode: slider
+        snapshots_to_keep:
+          name: Snapshots to keep
+          description: >-
+            After a successful print, keep this many of the automation's newest
+            snapshots and delete the older ones. 0 keeps all. Needs the shell
+            command `bambu_snapshot_cleanup` from the README.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 1000
+              mode: box
 
     notification_settings:
       name: Notification Settings
@@ -322,6 +335,7 @@ variables:
   snapshot_light: !input snapshot_light
   snapshot_light_brightness: !input snapshot_light_brightness
   snapshot_delay_seconds: !input snapshot_delay_seconds
+  snapshots_to_keep: !input snapshots_to_keep
   notify_devices: !input notify_devices
   time_format: !input time_format
   success_notification_type: !input success_notification_type
@@ -535,9 +549,9 @@ actions:
         ✅ Print Successful{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Weight: {{ print_weight }}g{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Time: {{ notification_time }}
         {%- endif %}
 
-  # Each output runs in its own branch: a notify service that does not exist
-  # raises ServiceNotFound, which continue_on_error does not cover, and it
-  # must not stop the other outputs or the custom actions.
+  # Each output runs in its own branch: a notify service or shell command
+  # that does not exist raises ServiceNotFound, which continue_on_error does
+  # not cover, and it must not stop the other outputs or the custom actions.
   - alias: Deliver notifications and run custom actions
     parallel:
       - alias: Notify the selected devices
@@ -584,3 +598,18 @@ actions:
               - condition: template
                 value_template: "{{ is_fault and has_fault_actions }}"
             sequence: !input fault_actions
+
+      # Home Assistant has no action that deletes files, so the cleanup is a
+      # shell command the user adds to configuration.yaml (see README). It
+      # keeps the newest snapshots of this automation, so the one the
+      # notification points at is never deleted. Only after a successful
+      # print; snapshots of faults are cleared out at the next one.
+      - alias: Delete older snapshots
+        if:
+          - condition: template
+            value_template: "{{ not is_fault and snapshots_to_keep | int(0) > 0 }}"
+        then:
+          - action: shell_command.bambu_snapshot_cleanup
+            data:
+              prefix: "{{ automation_key }}"
+              keep: "{{ snapshots_to_keep | int }}"

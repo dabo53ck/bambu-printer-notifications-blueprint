@@ -18,6 +18,7 @@
       snapshot_light: light.p1s_chamber
       snapshot_light_brightness: 60
       snapshot_delay_seconds: 2
+      snapshots_to_keep: 10
       notifications_enabled_boolean: input_boolean.bambu_notifications
       notify_devices:
         - 0123456789abcdef0123456789abcdef

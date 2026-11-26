@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format loosely
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). SemVer,
 pre-release identifiers included (`v0.0.1-beta`, …).
 
+## [v0.1.1] - 2026-11-26
+
+### Added
+
+- **Delete older snapshots.** New input *Snapshots to keep* (default `0`, keep
+  all). Above 0, a successful print keeps that many of the automation's newest
+  snapshots and deletes the older ones. Home Assistant has no action that
+  deletes files, so this needs a shell command in `configuration.yaml`; see
+  [Delete older snapshots](README.md#3-optional-delete-older-snapshots).
+  Snapshots of faults are not deleted right away; they count towards the
+  number and go at the next successful print. Nothing changes for existing
+  automations until the input is set.
+
 ## [v0.1.0] - 2026-11-26
 
 ### Fixed

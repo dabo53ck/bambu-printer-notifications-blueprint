@@ -47,12 +47,14 @@ automation from loading.
 | ----- | ------- |
 | `notify_devices` | none. Replaces `notify_device`: instead of typing a service name such as `mobile_app_your_phone`, pick the phone from the device picker. |
 | `time_format` | `24h` |
+| `snapshots_to_keep` | `0` (keep all). Needs a shell command, see [Delete older snapshots](../README.md#3-optional-delete-older-snapshots). |
 
 ### Things that behave differently
 
 - **Snapshot file.** There is one per print,
   `/config/www/snapshots/<automation>_<date>_<time>.jpg`, named after the
-  automation instead of the printer. Old files can be deleted.
+  automation instead of the printer. Old files can be deleted, or deleted
+  automatically with *Snapshots to keep*.
 - **Notification tag.** Also per automation. Notifications of a new automation do
   not replace those of the old one; disable the old automation.
 - **Current stage sensor.** It is the primary trigger. Make sure it is mapped.
