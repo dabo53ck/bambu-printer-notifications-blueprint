@@ -101,6 +101,16 @@ class Printer:
         self.hass.states.async_set(entity_id, str(value))
         await self.settle()
 
+    async def error(self, reason: str | None = None) -> None:
+        """The print error sensor turns on, with the reason the integration reports.
+
+        The Bambu Lab integration puts the reason in the `error` attribute (and
+        the code in `code`), in the language Home Assistant runs in.
+        """
+        attributes = {"code": "0700_8011", "error": reason} if reason else {}
+        self.hass.states.async_set(ERROR, "on", attributes)
+        await self.settle()
+
     async def advance(self, seconds: float) -> None:
         self.freezer.tick(timedelta(seconds=seconds))
         async_fire_time_changed(self.hass)

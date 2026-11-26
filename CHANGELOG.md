@@ -16,6 +16,21 @@ pre-release identifiers included (`v0.0.1-beta`, …).
   Snapshots of faults are not deleted right away; they count towards the
   number and go at the next successful print. Nothing changes for existing
   automations until the input is set.
+- **The reason for a fault in the message.** Faults and pauses get an
+  `Error:` line with the reason the printer reports, for example that the AMS
+  filament has run out. It comes from the `error` attribute of the print error
+  binary sensor, in Home Assistant's language, and also appears in the
+  persistent notification. No input changes.
+
+### Changed
+
+- **A print that pauses on an error is reported as paused.** When the printer
+  reports an error and pauses the print (filament ran out), the notification
+  now says *PAUSED* and *Print Paused – action needed* instead of *FAULT* and
+  *Print Failed*. It is still delivered like a fault: fault notification type
+  and window, sticky, persistent notification, fault actions. Cancelling the
+  paused print sends a FAULT message as before. See
+  [Faults and pauses](README.md#faults-and-pauses).
 
 ## [v0.1.0] - 2026-11-26
 

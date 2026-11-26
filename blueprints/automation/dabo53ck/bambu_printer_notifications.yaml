@@ -23,6 +23,8 @@ blueprint:
     • **Pick your phones from a device picker** — snapshot image, critical alerts and an action button included, no notify service to look up
     • **Critical alerts (iOS)** with a time window, configured separately for success and fault
     • **Time of day with seconds** in every message, 24h or 12h AM/PM
+    • **The reason for a fault or pause** in the message, as the printer reports it
+    • **Paused, not failed** — a print that pauses on an error (filament ran out) is reported as paused
     • **Persistent notification** on faults
     • **Custom actions** on success and on fault
     • **One snapshot file per print** — a new image URL every time, and several printers or automations never overwrite each other
@@ -389,6 +391,12 @@ variables:
   snapshot_url: "/local/snapshots/{{ snapshot_name }}"
   notification_tag: "bambu_print_{{ automation_key }}"
 
+  # The Bambu Lab integration puts the reason for an error in the error
+  # sensor's `error` attribute, in Home Assistant's language. It is read when
+  # the run starts: the flag can clear again (a pause you resume) before the
+  # message is built.
+  error_at_trigger: "{{ state_attr(print_error_binary, 'error') or '' }}"
+
 triggers:
   # Primary: the stage returns to idle. Only this transition is used, not
   # every change away from an active stage - printing -> inspecting_first_layer
@@ -529,6 +537,14 @@ actions:
         {{ trigger.id in ['status_failed', 'error_detected']
            or is_state(print_status_sensor, 'failed')
            or is_state(print_error_binary, 'on') }}
+      # An error that pauses the print (filament ran out, say) waits for you
+      # to fix it and resume. It is not a failed print, but it is delivered
+      # like one: fault settings, sticky, persistent notification, fault
+      # actions.
+      is_paused: >-
+        {{ is_fault and status == 'pause' and trigger.id != 'status_failed' }}
+      error_reason: >-
+        {{ error_at_trigger or state_attr(print_error_binary, 'error') or '' }}
       use_critical_alert: >-
         {% set kind = fault_notification_type if is_fault else success_notification_type %}
         {% set start = today_at(fault_critical_start if is_fault else success_critical_start).time() %}
@@ -541,12 +557,12 @@ actions:
         {{ now().strftime('%I:%M:%S %p') if time_format == '12h'
            else now().strftime('%H:%M:%S') }}
       notification_title: >-
-        {{ printer_name }} {{ 'FAULT' if is_fault else 'Print Complete' }}
+        {{ printer_name }} {{ 'PAUSED' if is_paused else 'FAULT' if is_fault else 'Print Complete' }}
       # Explicit \n: indented Jinja lines would carry their YAML indentation
       # into the message.
       notification_message: >-
         {% if is_fault -%}
-        ❌ Print Failed{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Status: {{ status }}{{ "\n" }}Time: {{ notification_time }}
+        {{ '⏸️ Print Paused – action needed' if is_paused else '❌ Print Failed' }}{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Status: {{ status }}{{ "\n" }}{{ ('Error: ' ~ error_reason ~ "\n") if error_reason else '' }}Time: {{ notification_time }}
         {%- else -%}
         ✅ Print Successful{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Weight: {{ print_weight }}g{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Time: {{ notification_time }}
         {%- endif %}
@@ -577,17 +593,18 @@ actions:
                     {{ [{'action': 'URI', 'title': 'Open Printers', 'uri': printers_view_uri}]
                        if printers_view_uri | length > 0 else [] }}
 
-      - alias: Persistent notification on fault
+      - alias: Persistent notification on fault or pause
         if:
           - condition: template
             value_template: "{{ is_fault }}"
         then:
           - action: persistent_notification.create
             data:
-              title: "{{ printer_name }} Fault"
+              title: "{{ printer_name }} {{ 'Paused' if is_paused else 'Fault' }}"
               message: >-
-                {{ task_name or 'Print job' }} on {{ printer_name }} has a fault.
-                Status: {{ status }}, progress {{ progress }}%.
+                {{ task_name or 'Print job' }} on {{ printer_name }}
+                {{ 'is paused and needs attention' if is_paused else 'has a fault' }}.
+                Status: {{ status }}, progress {{ progress }}%.{{ (' Error: ' ~ error_reason) if error_reason else '' }}
               notification_id: "bambu_fault_{{ automation_key }}"
 
       - alias: Run custom actions

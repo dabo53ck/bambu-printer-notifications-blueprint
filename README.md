@@ -10,8 +10,9 @@
 
 A Home Assistant blueprint for the [Bambu Lab integration](https://github.com/greghesp/ha-bambulab).
 When a print ends, you get a mobile notification with a photo of the finished
-print, the file name, weight, progress and the time. When it faults, you get the
-same with the failure status and, if you like, a critical alert.
+print, the file name, weight, progress and the time. When it faults or pauses on
+an error, you get the same with the status, the reason the printer reports and,
+if you like, a critical alert.
 
 <img src="docs/images/notification-example.png" alt="Print complete notification with snapshot" width="300">
 
@@ -34,7 +35,7 @@ the photo shows the print, not the plate on its way down. See
 | Message | File, weight, progress and time of day **with seconds**, in 24h or 12h AM/PM. |
 | Delivery | Pick your phones and tablets from a device picker. The notification carries the snapshot image, critical alerts and an "Open Printers" button. |
 | Critical alerts | iOS critical notifications with a time window, separately for success and fault. |
-| Faults | Sticky notification, persistent notification in Home Assistant, and your own actions. |
+| Faults | Sticky notification with the reason the printer reports, persistent notification in Home Assistant, and your own actions. A print that pauses on an error (filament ran out) is reported as paused, not failed. |
 | Custom actions | Any Home Assistant actions on success or on fault: indicator lights, smart plugs, scripts, more notifications. |
 | Several printers | One automation per printer. Snapshot files and notification tag are per automation. |
 
@@ -170,7 +171,7 @@ which would not understand the `|` pipes.
 | Input | Entity of the Bambu Lab integration |
 | ----- | ----------------------------------- |
 | Print status sensor | states `running`, `finish`, `failed` |
-| Print error binary sensor | turns on when the printer reports an error |
+| Print error binary sensor | turns on when the printer reports an error; its `error` attribute is the reason shown in the message |
 | **Current stage sensor** | **drives the primary trigger, should be mapped** |
 | Progress sensor | print progress in percent |
 | Printer name sensor | printer name, used in the notification title |
@@ -216,6 +217,26 @@ image, critical alerts and the "Open Printers" button.
 If a device has no `notify.mobile_app_<device name>` service, the call fails
 and shows up in the trace. The persistent notification and your custom actions are not
 affected; devices later in the list are.
+
+#### Faults and pauses
+
+There are three kinds of message:
+
+| Title | When | Delivered as |
+| ----- | ---- | ------------ |
+| *Printer* **Print Complete** | the print finished | success settings |
+| *Printer* **FAULT** | the print failed, or the printer reported an error | fault settings, sticky, persistent notification, fault actions |
+| *Printer* **PAUSED** | the printer reported an error and paused the print, for example because the filament ran out | like a fault |
+
+A pause waits for you to fix the problem and resume, so it is delivered like a
+fault. If you cancel the print instead, a FAULT message follows.
+
+Faults and pauses carry an `Error:` line with the reason the printer reports,
+for example *AMS filament has run out. Please insert new filament into the same
+AMS slot.* It comes from the `error` attribute of the print error binary sensor,
+in the language Home Assistant runs in. It is read when the error is reported,
+so it is still there when you resume quickly. Without a reason the line is left
+out.
 
 ### Critical alert settings
 
