@@ -263,6 +263,126 @@ class TestFaults:
         assert call.data["title"] == "P1S FAULT"
 
 
+RUNOUT = "AMS filament has run out. Please insert new filament into the same AMS slot."
+
+
+class TestFaultReason:
+    async def test_a_pause_is_reported_as_paused_with_its_reason(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint(
+            fault_actions=[{"action": "test.on_fault"}],
+            success_actions=[{"action": "test.on_success"}],
+            snapshots_to_keep=10,
+        )
+        await printer.state(PROGRESS, 49)
+
+        # As recorded on a P1S: the error flag comes first, the pause a moment later.
+        await printer.error(RUNOUT)
+        await printer.state(STATUS, "pause")
+        await printer.advance(2)
+
+        [call] = printer.calls.notify
+        assert call.data["title"] == "P1S PAUSED"
+        assert call.data["message"].split("\n") == [
+            "⏸️ Print Paused – action needed",
+            "File: benchy.3mf",
+            "Progress: 49%",
+            "Status: pause",
+            f"Error: {RUNOUT}",
+            "Time: 12:00:02",
+        ]
+        # A pause waits for you, so it is delivered like a fault.
+        assert call.data["data"]["sticky"] is True
+        assert call.data["data"]["persistent"] is True
+        assert call.data["data"]["push"]["sound"]["critical"] == 1
+        [persistent] = printer.calls.persistent
+        assert persistent.data["title"] == "P1S Paused"
+        assert persistent.data["message"] == (
+            "benchy.3mf on P1S is paused and needs attention."
+            f" Status: pause, progress 49%. Error: {RUNOUT}"
+        )
+        assert len(printer.calls.on_fault) == 1
+        assert printer.calls.on_success == []
+        assert printer.calls.cleanup == []
+
+    async def test_a_failed_print_carries_its_reason(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint()
+        await printer.state(PROGRESS, 63)
+
+        await printer.error(RUNOUT)
+        await printer.state(STATUS, "failed")
+        await printer.advance(2)
+
+        [call] = printer.calls.notify
+        assert call.data["title"] == "P1S FAULT"
+        assert call.data["message"].split("\n") == [
+            "❌ Print Failed",
+            "File: benchy.3mf",
+            "Progress: 63%",
+            "Status: failed",
+            f"Error: {RUNOUT}",
+            "Time: 12:00:02",
+        ]
+        [persistent] = printer.calls.persistent
+        assert persistent.data["title"] == "P1S Fault"
+        assert persistent.data["message"].endswith(f"Error: {RUNOUT}")
+
+    async def test_the_reason_is_kept_when_the_error_clears_before_the_message(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint()
+
+        await printer.error(RUNOUT)
+        await printer.state(ERROR, "off")
+        await printer.advance(2)
+
+        [call] = printer.calls.notify
+        assert call.data["title"] == "P1S FAULT"
+        assert f"Error: {RUNOUT}" in call.data["message"]
+
+    async def test_a_reason_reported_after_the_trigger_is_used(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint()
+
+        await printer.state(STATUS, "failed")
+        await printer.error(RUNOUT)
+        await printer.advance(2)
+
+        [call] = printer.calls.notify
+        assert f"Error: {RUNOUT}" in call.data["message"]
+
+    async def test_no_reason_line_without_a_reason(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint()
+
+        await printer.error()
+        await printer.state(STATUS, "pause")
+        await printer.advance(2)
+
+        [call] = printer.calls.notify
+        assert call.data["title"] == "P1S PAUSED"
+        assert "Error:" not in call.data["message"]
+        assert printer.calls.persistent[0].data["message"].endswith("progress 50%.")
+
+    async def test_a_successful_print_has_no_reason_line(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint()
+        printer.hass.states.async_set(ERROR, "off", {"error": RUNOUT})
+
+        await printer.finish_print()
+        await printer.advance(2)
+
+        [call] = printer.calls.notify
+        assert call.data["title"] == "P1S Print Complete"
+        assert "Error:" not in call.data["message"]
+
+
 class TestDelivery:
     async def test_the_service_of_a_selected_device_carries_image_tag_and_flags(
         self, setup_blueprint: Any, printer: Printer
@@ -425,6 +545,54 @@ class TestDelivery:
 
         assert len(printer.calls.on_success) == 1
         assert printer.calls.on_fault == []
+
+
+class TestSnapshotCleanup:
+    async def test_snapshots_are_kept_by_default(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint()
+        await printer.state(STAGE, "idle")
+        await printer.finish_print()
+        await printer.advance(2)
+
+        assert len(printer.calls.notify) == 1
+        assert printer.calls.cleanup == []
+
+    async def test_a_successful_print_deletes_all_but_the_newest_snapshots(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint(snapshots_to_keep=10)
+        await printer.state(STAGE, "idle")
+        await printer.finish_print()
+        await printer.advance(2)
+
+        [call] = printer.calls.cleanup
+        assert call.data == {"prefix": AUTOMATION_KEY, "keep": 10}
+
+    async def test_a_fault_deletes_nothing(
+        self, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint(snapshots_to_keep=10)
+        await printer.state(STATUS, "failed")
+        await printer.advance(2)
+
+        assert len(printer.calls.notify) == 1
+        assert printer.calls.cleanup == []
+
+    async def test_a_missing_shell_command_does_not_block_the_other_outputs(
+        self, hass: HomeAssistant, setup_blueprint: Any, printer: Printer
+    ) -> None:
+        await setup_blueprint(
+            snapshots_to_keep=10, success_actions=[{"action": "test.on_success"}]
+        )
+        hass.services.async_remove("shell_command", "bambu_snapshot_cleanup")
+        await printer.state(STAGE, "idle")
+        await printer.finish_print()
+        await printer.advance(2)
+
+        assert len(printer.calls.notify) == 1
+        assert len(printer.calls.on_success) == 1
 
 
 class TestTimeInTheMessage:

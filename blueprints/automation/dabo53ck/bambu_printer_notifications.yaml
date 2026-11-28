@@ -8,7 +8,7 @@ blueprint:
   description: |-
     # Bambu Printer Notifications
 
-    ![Version](https://img.shields.io/badge/version-v0.1.0-blue) &nbsp;&nbsp;&nbsp; [![GitHub](https://img.shields.io/badge/GitHub-Repository-black)](https://github.com/dabo53ck/bambu-printer-notifications-blueprint) &nbsp;&nbsp;&nbsp; [![Issues](https://img.shields.io/badge/Issues-red)](https://github.com/dabo53ck/bambu-printer-notifications-blueprint/issues)
+    ![Version](https://img.shields.io/badge/version-v0.1.1-blue) &nbsp;&nbsp;&nbsp; [![GitHub](https://img.shields.io/badge/GitHub-Repository-black)](https://github.com/dabo53ck/bambu-printer-notifications-blueprint) &nbsp;&nbsp;&nbsp; [![Issues](https://img.shields.io/badge/Issues-red)](https://github.com/dabo53ck/bambu-printer-notifications-blueprint/issues)
 
     Sends a notification with a camera snapshot when a Bambu Lab printer finishes a print or faults.
 
@@ -23,9 +23,12 @@ blueprint:
     • **Pick your phones from a device picker** — snapshot image, critical alerts and an action button included, no notify service to look up
     • **Critical alerts (iOS)** with a time window, configured separately for success and fault
     • **Time of day with seconds** in every message, 24h or 12h AM/PM
+    • **The reason for a fault or pause** in the message, as the printer reports it
+    • **Paused, not failed** — a print that pauses on an error (filament ran out) is reported as paused
     • **Persistent notification** on faults
     • **Custom actions** on success and on fault
     • **One snapshot file per print** — a new image URL every time, and several printers or automations never overwrite each other
+    • **Optional cleanup** — after a successful print, keep only the newest snapshots (needs a shell command, see [README](https://github.com/dabo53ck/bambu-printer-notifications-blueprint#3-optional-delete-older-snapshots))
 
     </details>
 
@@ -134,6 +137,20 @@ blueprint:
               max: 30
               unit_of_measurement: seconds
               mode: slider
+        snapshots_to_keep:
+          name: Snapshots to keep
+          description: >-
+            After a successful print, keep this many of the automation's newest
+            snapshots and delete the older ones. 0 keeps all. Needs the shell
+            command `bambu_snapshot_cleanup`, see
+            [Delete older snapshots](https://github.com/dabo53ck/bambu-printer-notifications-blueprint#3-optional-delete-older-snapshots)
+            in the README.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 1000
+              mode: box
 
     notification_settings:
       name: Notification Settings
@@ -322,6 +339,7 @@ variables:
   snapshot_light: !input snapshot_light
   snapshot_light_brightness: !input snapshot_light_brightness
   snapshot_delay_seconds: !input snapshot_delay_seconds
+  snapshots_to_keep: !input snapshots_to_keep
   notify_devices: !input notify_devices
   time_format: !input time_format
   success_notification_type: !input success_notification_type
@@ -372,6 +390,12 @@ variables:
   snapshot_file: "/config/www/snapshots/{{ snapshot_name }}"
   snapshot_url: "/local/snapshots/{{ snapshot_name }}"
   notification_tag: "bambu_print_{{ automation_key }}"
+
+  # The Bambu Lab integration puts the reason for an error in the error
+  # sensor's `error` attribute, in Home Assistant's language. It is read when
+  # the run starts: the flag can clear again (a pause you resume) before the
+  # message is built.
+  error_at_trigger: "{{ state_attr(print_error_binary, 'error') or '' }}"
 
 triggers:
   # Primary: the stage returns to idle. Only this transition is used, not
@@ -513,6 +537,14 @@ actions:
         {{ trigger.id in ['status_failed', 'error_detected']
            or is_state(print_status_sensor, 'failed')
            or is_state(print_error_binary, 'on') }}
+      # An error that pauses the print (filament ran out, say) waits for you
+      # to fix it and resume. It is not a failed print, but it is delivered
+      # like one: fault settings, sticky, persistent notification, fault
+      # actions.
+      is_paused: >-
+        {{ is_fault and status == 'pause' and trigger.id != 'status_failed' }}
+      error_reason: >-
+        {{ error_at_trigger or state_attr(print_error_binary, 'error') or '' }}
       use_critical_alert: >-
         {% set kind = fault_notification_type if is_fault else success_notification_type %}
         {% set start = today_at(fault_critical_start if is_fault else success_critical_start).time() %}
@@ -525,19 +557,19 @@ actions:
         {{ now().strftime('%I:%M:%S %p') if time_format == '12h'
            else now().strftime('%H:%M:%S') }}
       notification_title: >-
-        {{ printer_name }} {{ 'FAULT' if is_fault else 'Print Complete' }}
+        {{ printer_name }} {{ 'PAUSED' if is_paused else 'FAULT' if is_fault else 'Print Complete' }}
       # Explicit \n: indented Jinja lines would carry their YAML indentation
       # into the message.
       notification_message: >-
         {% if is_fault -%}
-        ❌ Print Failed{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Status: {{ status }}{{ "\n" }}Time: {{ notification_time }}
+        {{ '⏸️ Print Paused – action needed' if is_paused else '❌ Print Failed' }}{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Status: {{ status }}{{ "\n" }}{{ ('Error: ' ~ error_reason ~ "\n") if error_reason else '' }}Time: {{ notification_time }}
         {%- else -%}
         ✅ Print Successful{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Weight: {{ print_weight }}g{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Time: {{ notification_time }}
         {%- endif %}
 
-  # Each output runs in its own branch: a notify service that does not exist
-  # raises ServiceNotFound, which continue_on_error does not cover, and it
-  # must not stop the other outputs or the custom actions.
+  # Each output runs in its own branch: a notify service or shell command
+  # that does not exist raises ServiceNotFound, which continue_on_error does
+  # not cover, and it must not stop the other outputs or the custom actions.
   - alias: Deliver notifications and run custom actions
     parallel:
       - alias: Notify the selected devices
@@ -561,17 +593,18 @@ actions:
                     {{ [{'action': 'URI', 'title': 'Open Printers', 'uri': printers_view_uri}]
                        if printers_view_uri | length > 0 else [] }}
 
-      - alias: Persistent notification on fault
+      - alias: Persistent notification on fault or pause
         if:
           - condition: template
             value_template: "{{ is_fault }}"
         then:
           - action: persistent_notification.create
             data:
-              title: "{{ printer_name }} Fault"
+              title: "{{ printer_name }} {{ 'Paused' if is_paused else 'Fault' }}"
               message: >-
-                {{ task_name or 'Print job' }} on {{ printer_name }} has a fault.
-                Status: {{ status }}, progress {{ progress }}%.
+                {{ task_name or 'Print job' }} on {{ printer_name }}
+                {{ 'is paused and needs attention' if is_paused else 'has a fault' }}.
+                Status: {{ status }}, progress {{ progress }}%.{{ (' Error: ' ~ error_reason) if error_reason else '' }}
               notification_id: "bambu_fault_{{ automation_key }}"
 
       - alias: Run custom actions
@@ -584,3 +617,18 @@ actions:
               - condition: template
                 value_template: "{{ is_fault and has_fault_actions }}"
             sequence: !input fault_actions
+
+      # Home Assistant has no action that deletes files, so the cleanup is a
+      # shell command the user adds to configuration.yaml (see README). It
+      # keeps the newest snapshots of this automation, so the one the
+      # notification points at is never deleted. Only after a successful
+      # print; snapshots of faults are cleared out at the next one.
+      - alias: Delete older snapshots
+        if:
+          - condition: template
+            value_template: "{{ not is_fault and snapshots_to_keep | int(0) > 0 }}"
+        then:
+          - action: shell_command.bambu_snapshot_cleanup
+            data:
+              prefix: "{{ automation_key }}"
+              keep: "{{ snapshots_to_keep | int }}"

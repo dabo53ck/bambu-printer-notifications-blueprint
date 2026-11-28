@@ -34,7 +34,7 @@ discrete state change that cannot be skipped. That is the primary trigger.
 | `progress_threshold` | progress rises above 99 | fallback for a missing stage sensor or other models |
 | `status_finish` | status `running` → `finish` | fallback |
 | `status_failed` | status `running`, `prepare` or `pause` → `failed` | fault |
-| `error_detected` | the error binary sensor turns on | fault |
+| `error_detected` | the error binary sensor turns on | fault, or pause if the status is `pause` |
 
 Only the change *to* `idle` counts for the stage trigger. Stages also change
 inside a print (`printing` → `inspecting_first_layer` at the first layer), and
@@ -50,9 +50,14 @@ those must not look like the end.
    whole timeout.
 3. **Two seconds** for the remaining sensors to settle.
 4. **Read the final values** for progress, status and weight. The stage trigger
-   fires before they are final; without this the message would say 97 %.
+   fires before they are final; without this the message would say 97 %. A
+   fault whose status is now `pause` is reported as paused. The reason for a
+   fault is the error sensor's `error` attribute as it was when the run
+   started, or as it is now if it was empty then.
 5. **Deliver**: the notification to each selected device, the persistent
-   notification (faults) and the custom actions run independently of each other.
+   notification (faults), the custom actions and, after a successful print with
+   *Snapshots to keep* above 0, the deletion of older snapshots run
+   independently of each other.
 
 ## One run at a time
 

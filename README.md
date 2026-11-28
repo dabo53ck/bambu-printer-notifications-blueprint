@@ -10,8 +10,9 @@
 
 A Home Assistant blueprint for the [Bambu Lab integration](https://github.com/greghesp/ha-bambulab).
 When a print ends, you get a mobile notification with a photo of the finished
-print, the file name, weight, progress and the time. When it faults, you get the
-same with the failure status and, if you like, a critical alert.
+print, the file name, weight, progress and the time. When it faults or pauses on
+an error, you get the same with the status, the reason the printer reports and,
+if you like, a critical alert.
 
 <img src="docs/images/notification-example.png" alt="Print complete notification with snapshot" width="300">
 
@@ -30,10 +31,11 @@ the photo shows the print, not the plate on its way down. See
 | Area | What you get |
 | ---- | ------------ |
 | Snapshot | Taken at the earliest reliable end-of-print signal, optionally with a light switched on and restored afterwards. |
+| Cleanup | Optional: after a successful print, keep only the newest snapshots and delete the older ones. |
 | Message | File, weight, progress and time of day **with seconds**, in 24h or 12h AM/PM. |
 | Delivery | Pick your phones and tablets from a device picker. The notification carries the snapshot image, critical alerts and an "Open Printers" button. |
 | Critical alerts | iOS critical notifications with a time window, separately for success and fault. |
-| Faults | Sticky notification, persistent notification in Home Assistant, and your own actions. |
+| Faults | Sticky notification with the reason the printer reports, persistent notification in Home Assistant, and your own actions. A print that pauses on an error (filament ran out) is reported as paused, not failed. |
 | Custom actions | Any Home Assistant actions on success or on fault: indicator lights, smart plugs, scripts, more notifications. |
 | Several printers | One automation per printer. Snapshot files and notification tag are per automation. |
 
@@ -94,9 +96,9 @@ Home Assistant serves everything under `/config/www/` at the public path
 also tells apps to cache those files for a month, so every print needs a new
 name: with a fixed name the Companion App would keep showing an older print.
 
-The files are not deleted (a blueprint cannot delete files), at roughly 100 KB
-per print. Clear out old ones now and then, for example in the terminal:
-`find /config/www/snapshots -name '*.jpg' -mtime +30 -delete`.
+The files are not deleted on their own, at roughly 50–100 KB per print. To keep
+only the newest ones, see
+[Delete older snapshots](#3-optional-delete-older-snapshots).
 
 **Home Assistant does not create the folder.** If it is missing, `camera.snapshot`
 fails without stopping the automation: the notification arrives with a broken
@@ -114,6 +116,52 @@ Printer Notifications.** Map your printer's entities (the pickers only offer
 entities of the Bambu Lab integration), pick an `input_boolean` as the master
 switch and pick the phones and tablets to notify.
 
+### 3. Optional: delete older snapshots
+
+Every print adds a snapshot file. The blueprint can delete the older ones after
+a successful print and keep only the newest. Home Assistant has no action that
+deletes files, so the blueprint calls a shell command for it, which you add once
+to `configuration.yaml`. It serves every automation made from this blueprint:
+
+```yaml
+# Used by the "Bambu Printer Notifications" blueprint: after a successful
+# print it deletes that automation's older snapshots in /config/www/snapshots
+# and keeps the newest ones ("Snapshots to keep" in the automation).
+# https://github.com/dabo53ck/bambu-printer-notifications-blueprint#readme
+shell_command:
+  bambu_snapshot_cleanup: >-
+    sh -c 'ls -1 /config/www/snapshots/{{ prefix | slugify }}_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].jpg 2>/dev/null | sort -r | tail -n +{{ [keep | int(0), 1] | max + 1 }} | while read -r f; do rm -f "$f"; done'
+```
+
+If `configuration.yaml` already has a `shell_command:` section, add only the
+`bambu_snapshot_cleanup:` entry to it. Keep the name: the blueprint calls
+exactly `shell_command.bambu_snapshot_cleanup`. Then restart Home Assistant.
+From Home Assistant 2026.5 on, reloading is enough: **Shell Command** in the
+**YAML** tab of **Developer tools** (named **Tools** from 2026.8).
+
+Finally set **Snapshot Settings → Snapshots to keep** in your automation, for
+example to `10`. After every successful print the automation keeps its 10
+newest snapshots and deletes the rest.
+
+What gets deleted, and what does not:
+
+- Only files of this automation, named `<automation>_<YYYYMMDD>_<HHMMSS>.jpg`.
+  Snapshots of other automations, the `<automation>.jpg` of versions up to
+  v0.0.2 and anything else in the folder are left alone.
+- The newest snapshot, the one in the notification, is always kept.
+- Snapshots of faults are not deleted right away. They count towards the number
+  and go at the next successful print.
+- A notification that is still on your phone can lose its image once its file
+  is deleted.
+
+How the command works: it lists the automation's snapshots, newest first, skips
+the first *Snapshots to keep* and deletes the rest. The blueprint passes the
+automation name (`prefix`) and the number (`keep`). `slugify` keeps the name to
+letters, digits and underscores, and `keep` is at least 1, so the command never
+reaches other files and never deletes the newest snapshot. `sh -c` is needed
+because Home Assistant runs a shell command with templates without a shell,
+which would not understand the `|` pipes.
+
 ---
 
 ## Configuration
@@ -123,7 +171,7 @@ switch and pick the phones and tablets to notify.
 | Input | Entity of the Bambu Lab integration |
 | ----- | ----------------------------------- |
 | Print status sensor | states `running`, `finish`, `failed` |
-| Print error binary sensor | turns on when the printer reports an error |
+| Print error binary sensor | turns on when the printer reports an error; its `error` attribute is the reason shown in the message |
 | **Current stage sensor** | **drives the primary trigger, should be mapped** |
 | Progress sensor | print progress in percent |
 | Printer name sensor | printer name, used in the notification title |
@@ -138,6 +186,7 @@ switch and pick the phones and tablets to notify.
 | Snapshot light | *none* | Light switched on before the photo and restored afterwards. |
 | Light brightness | 100 % | Brightness while the photo is taken. |
 | Snapshot delay | 1 s | Wait for light warm-up or camera exposure. **Every second counts:** the plate starts lowering shortly after the print ends, so keep this at 0–1 s. |
+| Snapshots to keep | 0 | After a successful print, keep this many of the automation's newest snapshots and delete the older ones. `0` keeps all. Needs the shell command from [Delete older snapshots](#3-optional-delete-older-snapshots). |
 
 ### Notification settings
 
@@ -168,6 +217,26 @@ image, critical alerts and the "Open Printers" button.
 If a device has no `notify.mobile_app_<device name>` service, the call fails
 and shows up in the trace. The persistent notification and your custom actions are not
 affected; devices later in the list are.
+
+#### Faults and pauses
+
+There are three kinds of message:
+
+| Title | When | Delivered as |
+| ----- | ---- | ------------ |
+| *Printer* **Print Complete** | the print finished | success settings |
+| *Printer* **FAULT** | the print failed, or the printer reported an error | fault settings, sticky, persistent notification, fault actions |
+| *Printer* **PAUSED** | the printer reported an error and paused the print, for example because the filament ran out | like a fault |
+
+A pause waits for you to fix the problem and resume, so it is delivered like a
+fault. If you cancel the print instead, a FAULT message follows.
+
+Faults and pauses carry an `Error:` line with the reason the printer reports,
+for example *AMS filament has run out. Please insert new filament into the same
+AMS slot.* It comes from the `error` attribute of the print error binary sensor,
+in the language Home Assistant runs in. It is read when the error is reported,
+so it is still there when you resume quickly. Without a reason the line is left
+out.
 
 ### Critical alert settings
 
@@ -218,6 +287,18 @@ Up to v0.0.2 every print reused one file name, and the Companion App showed its
 cached copy of an earlier print. Since v0.1.0 every print has its own file.
 Files left over from earlier versions (`/config/www/snapshots/<automation>.jpg`)
 can be deleted.
+
+**"Action shell_command.bambu_snapshot_cleanup not found" in the trace.**
+*Snapshots to keep* is above 0, but the shell command is missing or not loaded
+yet. Add it as in [Delete older snapshots](#3-optional-delete-older-snapshots)
+and restart or reload. The notification and your custom actions are not
+affected.
+
+**Older snapshots are not deleted.**
+Check that *Snapshots to keep* is above 0 and that the print was successful:
+faults delete nothing. In the trace, the step *Delete older snapshots* should
+have run. If the command itself fails, the Home Assistant log shows
+`Error running command: … bambu_snapshot_cleanup …`.
 
 **"Action notify.mobile_app_xxx not found" in the trace.**
 The device has no Companion App notify service of that name, see

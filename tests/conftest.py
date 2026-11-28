@@ -71,6 +71,7 @@ class Calls:
         self.persistent: list[ServiceCall] = []
         self.on_success: list[ServiceCall] = []
         self.on_fault: list[ServiceCall] = []
+        self.cleanup: list[ServiceCall] = []
 
     @property
     def notify(self) -> list[ServiceCall]:
@@ -98,6 +99,16 @@ class Printer:
 
     async def state(self, entity_id: str, value: str | int) -> None:
         self.hass.states.async_set(entity_id, str(value))
+        await self.settle()
+
+    async def error(self, reason: str | None = None) -> None:
+        """The print error sensor turns on, with the reason the integration reports.
+
+        The Bambu Lab integration puts the reason in the `error` attribute (and
+        the code in `code`), in the language Home Assistant runs in.
+        """
+        attributes = {"code": "0700_8011", "error": reason} if reason else {}
+        self.hass.states.async_set(ERROR, "on", attributes)
         await self.settle()
 
     async def advance(self, seconds: float) -> None:
@@ -169,6 +180,10 @@ def calls(hass: HomeAssistant) -> Calls:
     recorded.persistent = async_mock_service(hass, "persistent_notification", "create")
     recorded.on_success = async_mock_service(hass, "test", "on_success")
     recorded.on_fault = async_mock_service(hass, "test", "on_fault")
+    # The shell command the README tells users to add to configuration.yaml.
+    recorded.cleanup = async_mock_service(
+        hass, "shell_command", "bambu_snapshot_cleanup"
+    )
     return recorded
 
 
