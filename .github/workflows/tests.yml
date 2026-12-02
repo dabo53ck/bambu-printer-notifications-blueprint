@@ -19,20 +19,26 @@ jobs:
       matrix:
         include:
           # Declared minimum (blueprint.homeassistant.min_version)
+          # pytest-homeassistant-custom-component: the community test package,
+          # discontinued after Home Assistant 2026.10 but the only one that
+          # covers this old version.
           - name: "HA 2024.10"
             python: "3.12"
             ha_constraint: "homeassistant>=2024.10.0,<2024.11.0"
+            test_package: "pytest-homeassistant-custom-component"
             legacy_josepy: true
-          # Latest stable
+          # Latest stable, with Home Assistant's own test package, which is
+          # released together with every Home Assistant version.
           - name: "HA latest"
             python: "3.14"
             ha_constraint: "homeassistant"
+            test_package: "pytest-homeassistant"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install "${{ matrix.ha_constraint }}" pytest-homeassistant-custom-component pyyaml
+      - run: pip install "${{ matrix.ha_constraint }}" "${{ matrix.test_package }}" pyyaml
       # Home Assistant 2024.10 imports josepy.ComparableX509, removed in josepy 2.
       - if: matrix.legacy_josepy
         run: pip install "josepy<2"

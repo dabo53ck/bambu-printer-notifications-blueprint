@@ -1,8 +1,8 @@
 # Local development only. CI installs its own pins per matrix entry
 # (.github/workflows/tests.yml); the minimum Home Assistant version is covered
-# there, so this file just tracks a workable recent set.
+# there, so this file just tracks a workable recent set (Python 3.14.2 or newer).
 # Home Assistant does not run on native Windows: use Linux, macOS, WSL or a container.
 homeassistant
-pytest-homeassistant-custom-component
+pytest-homeassistant
 pyyaml
 yamllint
