@@ -1,8 +1,17 @@
 # Changelog
 
-All notable changes to this project are documented here. The format loosely
-follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). SemVer,
-pre-release identifiers included (`v0.0.1-beta`, …).
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
+[SemVer](https://semver.org/) with release candidates such as `v0.1.0-rc.1`.
+
+## [Unreleased]
+
+### Changed
+
+- The first line of a pause notification reads *⏸️ Print Paused: action
+  needed*. Nothing to do; only the punctuation changed.
+- The README and the blueprint description follow the layout shared by the
+  maintainer's other repositories. No change in behaviour.
 
 ## [v0.1.1] - 2026-11-28
 

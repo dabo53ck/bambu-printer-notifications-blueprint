@@ -1,18 +1,25 @@
+# Python
 __pycache__/
-*.pyc
-.pytest_cache/
+*.py[cod]
+*.egg-info/
 .venv/
 venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
+coverage.xml
 htmlcov/
 
-# Local Home Assistant config used to run check_config (docs/testing.md)
+# Local Home Assistant config for check_config (blueprints, see docs/testing.md)
 /ha/
 
+# Editors and OS
 .idea/
 .vscode/
-.claude/settings.local.json
+.DS_Store
 
-# Local assistant notes: never published
+# Local working notes, never committed
 CLAUDE.md
+CLAUDE.local.md
 .claude/

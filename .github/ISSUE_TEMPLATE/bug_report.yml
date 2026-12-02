@@ -34,6 +34,7 @@ body:
     id: ha_version
     attributes:
       label: Home Assistant version
+      description: Settings → About, e.g. `2026.11.2`.
     validations:
       required: true
   - type: input
@@ -47,7 +48,7 @@ body:
     id: blueprint_version
     attributes:
       label: Blueprint version
-      description: Shown in the header of the blueprint description, for example `v0.0.1-beta`.
+      description: Shown in the header of the blueprint description, for example `v0.1.2`.
     validations:
       required: true
   - type: textarea

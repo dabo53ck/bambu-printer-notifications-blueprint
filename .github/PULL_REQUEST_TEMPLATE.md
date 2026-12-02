@@ -4,8 +4,8 @@
 
 ## Checklist
 
-- [ ] `pytest` passes and new behaviour has a test (see `docs/testing.md`)
-- [ ] `python scripts/validate_blueprints.py` passes
-- [ ] `CHANGELOG.md` updated
-- [ ] New input: it has a default (only entity pickers may be required), is documented in the README and is in `tests/fixtures/check_config/automations.yaml`
-- [ ] Release PRs only: version bumped in the blueprint description and the CHANGELOG heading
+- [ ] Checks pass locally (see `CONTRIBUTING.md`) and new behaviour has a test
+- [ ] `CHANGELOG.md` updated (`Unreleased`)
+- [ ] README updated if users see a difference
+- [ ] New input: it has a default (only entity pickers may be required), is in the README tables and in `tests/fixtures/check_config/automations.yaml`
+- [ ] Release PRs only: version bumped everywhere (see the release checklist)
