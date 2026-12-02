@@ -14,21 +14,21 @@ blueprint:
 
     The snapshot is triggered by the printer **stage** leaving the printing phase, not by a progress percentage. On a P1S that is roughly 40 seconds before the progress and status sensors update, so the finished print is still on the plate in the photo.
 
-    Built on the [Bambu Lab integration](https://github.com/greghesp/ha-bambulab). Based on the original blueprint by [HallyAus](https://github.com/HallyAus/homeassistant-bambu-blueprints) — thank you! Not affiliated with Bambu Lab.
+    Built on the [Bambu Lab integration](https://github.com/greghesp/ha-bambulab). Based on the original blueprint by [HallyAus](https://github.com/HallyAus/homeassistant-bambu-blueprints), thank you! Not affiliated with Bambu Lab.
 
     <details><summary>Key Features</summary>
 
-    • **Snapshot at the earliest reliable end-of-print signal** — before the build plate lowers
-    • **Optional snapshot light** — switched on for the photo, restored afterwards
-    • **Pick your phones from a device picker** — snapshot image, critical alerts and an action button included, no notify service to look up
-    • **Critical alerts (iOS)** with a time window, configured separately for success and fault
-    • **Time of day with seconds** in every message, 24h or 12h AM/PM
-    • **The reason for a fault or pause** in the message, as the printer reports it
-    • **Paused, not failed** — a print that pauses on an error (filament ran out) is reported as paused
-    • **Persistent notification** on faults
-    • **Custom actions** on success and on fault
-    • **One snapshot file per print** — a new image URL every time, and several printers or automations never overwrite each other
-    • **Optional cleanup** — after a successful print, keep only the newest snapshots (needs a shell command, see [README](https://github.com/dabo53ck/bambu-printer-notifications-blueprint#3-optional-delete-older-snapshots))
+    • **Early snapshot:** taken at the earliest reliable end-of-print signal, before the build plate lowers
+    • **Snapshot light:** optional, switched on for the photo and restored afterwards
+    • **Device picker:** pick your phones, no notify service to look up; snapshot image, critical alerts and an action button included
+    • **Critical alerts (iOS):** within a time window you set, separately for success and fault
+    • **Time with seconds:** shown in every message, 24h or 12h AM/PM
+    • **Fault reason:** the reason for a fault or pause, as the printer reports it
+    • **Paused, not failed:** a print that pauses on an error (filament ran out) is reported as paused
+    • **Persistent notification:** in Home Assistant on faults
+    • **Custom actions:** run your own actions on success and on fault
+    • **One snapshot file per print:** a new image URL every time, and several printers or automations never overwrite each other
+    • **Optional cleanup:** after a successful print, keep only the newest snapshots (needs a shell command, see [README](https://github.com/dabo53ck/bambu-printer-notifications-blueprint#3-optional-delete-older-snapshots))
 
     </details>
 
@@ -562,7 +562,7 @@ actions:
       # into the message.
       notification_message: >-
         {% if is_fault -%}
-        {{ '⏸️ Print Paused – action needed' if is_paused else '❌ Print Failed' }}{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Status: {{ status }}{{ "\n" }}{{ ('Error: ' ~ error_reason ~ "\n") if error_reason else '' }}Time: {{ notification_time }}
+        {{ '⏸️ Print Paused: action needed' if is_paused else '❌ Print Failed' }}{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Status: {{ status }}{{ "\n" }}{{ ('Error: ' ~ error_reason ~ "\n") if error_reason else '' }}Time: {{ notification_time }}
         {%- else -%}
         ✅ Print Successful{{ "\n" }}File: {{ task_name or 'Unknown' }}{{ "\n" }}Weight: {{ print_weight }}g{{ "\n" }}Progress: {{ progress }}%{{ "\n" }}Time: {{ notification_time }}
         {%- endif %}

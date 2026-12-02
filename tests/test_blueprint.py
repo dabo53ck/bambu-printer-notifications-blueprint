@@ -285,7 +285,7 @@ class TestFaultReason:
         [call] = printer.calls.notify
         assert call.data["title"] == "P1S PAUSED"
         assert call.data["message"].split("\n") == [
-            "⏸️ Print Paused – action needed",
+            "⏸️ Print Paused: action needed",
             "File: benchy.3mf",
             "Progress: 49%",
             "Status: pause",

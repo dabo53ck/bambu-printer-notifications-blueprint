@@ -2,11 +2,25 @@ name: Feature request
 description: Suggest an idea or improvement
 labels: ["enhancement"]
 body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part is this about?
+      options:
+        - Snapshot (timing, light, delay)
+        - Cleanup of older snapshots
+        - Notification message and delivery
+        - Critical alerts
+        - Custom actions
+        - Documentation
+        - Not sure
+    validations:
+      required: true
   - type: textarea
     id: problem
     attributes:
       label: What problem would this solve?
-      description: The use case or frustration behind the request, not just the solution.
+      description: The situation or frustration behind the request, not just the solution.
     validations:
       required: true
   - type: textarea
