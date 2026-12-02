@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [v0.1.2] - 2026-12-02
+
 ### Changed
 
 - The first line of a pause notification reads *⏸️ Print Paused: action
