@@ -1,6 +1,6 @@
 name: Bug report
 description: The blueprint does not behave as expected
-labels: ["bug"]
+labels: ["bug", "needs triage"]
 body:
   - type: markdown
     attributes:
@@ -9,6 +9,22 @@ body:
         states) belong to the
         [Bambu Lab integration](https://github.com/greghesp/ha-bambulab/issues).
         Everything about this blueprint is welcome here.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part is affected?
+      options:
+        - Triggers (the automation runs too often, too late or not at all)
+        - Snapshot (timing, chamber light, delay, image file)
+        - Notifications (text, image, devices, delivery)
+        - Critical alerts (iOS sound and volume)
+        - Custom actions (your own actions on success or fault)
+        - Cleanup (deleting older snapshots)
+        - Inputs (import, blueprint settings)
+        - Documentation
+        - Not sure
+    validations:
+      required: true
   - type: textarea
     id: what
     attributes:
