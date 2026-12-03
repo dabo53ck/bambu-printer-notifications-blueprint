@@ -10,7 +10,7 @@ body:
         - Triggers (the automation runs too often, too late or not at all)
         - Snapshot (timing, chamber light, delay, image file)
         - Notifications (text, image, devices, delivery)
-        - Critical alerts (iOS sound and volume)
+        - Critical alerts (sound and volume on iOS)
         - Custom actions (your own actions on success or fault)
         - Cleanup (deleting older snapshots)
         - Inputs (import, blueprint settings)
