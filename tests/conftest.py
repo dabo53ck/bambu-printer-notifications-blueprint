@@ -19,22 +19,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import slugify
-try:
-    # Home Assistant's own test package, released together with every Home
-    # Assistant version (needs Python 3.14.2 or newer).
-    from pytest_homeassistant.common import (
-        MockConfigEntry,
-        async_fire_time_changed,
-        async_mock_service,
-    )
-except ImportError:
-    # The older community package: the only one that still covers the
-    # declared minimum version (blueprint min_version, see tests.yml).
-    from pytest_homeassistant_custom_component.common import (
-        MockConfigEntry,
-        async_fire_time_changed,
-        async_mock_service,
-    )
+
+from .ha_testing import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
 BLUEPRINT_PATH = (
     Path(__file__).resolve().parent.parent

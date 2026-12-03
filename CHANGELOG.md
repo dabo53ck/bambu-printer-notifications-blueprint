@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Tests and CI: the issue forms ask which part is affected and label new
+  issues automatically; both Home Assistant test packages now have a lower
+  bound, so a new Home Assistant release cannot pull in an unusable old one.
+
 ## [v0.1.2] - 2026-12-02
 
 ### Changed
