@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
 - Tests and CI: the issue forms ask which part is affected and label new
   issues automatically; both Home Assistant test packages now have a lower
   bound, so a new Home Assistant release cannot pull in an unusable old one.
+- Documentation: [AI-DECLARATION.md](AI-DECLARATION.md) describes how AI is
+  used in this project, and the README and CONTRIBUTING.md link to it.
 
 ## [v0.1.2] - 2026-12-02
 

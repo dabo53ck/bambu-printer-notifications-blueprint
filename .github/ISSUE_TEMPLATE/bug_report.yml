@@ -57,7 +57,7 @@ body:
     id: integration_version
     attributes:
       label: Bambu Lab integration version
-      description: Shown in HACS.
+      description: Shown in the Marketplace (HACS).
     validations:
       required: true
   - type: input
