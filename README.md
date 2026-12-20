@@ -19,6 +19,7 @@ and, on a fault, the reason the printer reports.
 >
 > This blueprint was written with [Claude](https://claude.ai) (AI-assisted)
 > and is reviewed and tested by the maintainer on a live Home Assistant instance.
+> See [AI-DECLARATION.md](AI-DECLARATION.md) for details.
 
 ## Features
 
@@ -65,7 +66,7 @@ on by default. Confirm with **Preview** → **Import**.
 
 ### Import via URL
 
-**Settings → Automations & Scenes → Blueprints → Import Blueprint**, then paste:
+**Settings → Automations & Scenes → Blueprints → Import blueprint**, then paste:
 
 ```text
 https://github.com/dabo53ck/bambu-printer-notifications-blueprint/blob/main/blueprints/automation/dabo53ck/bambu_printer_notifications.yaml
